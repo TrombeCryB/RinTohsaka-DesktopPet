@@ -1,0 +1,89 @@
+{
+  "name": "rintohsakadesktoppet",
+  "version": "1.0.0",
+  "description": "远坂凛 桌面伙伴 · Spine / P2L / AI / TTS",
+  "main": "dist-electron/main.cjs",
+  "author": "TrombeCryB",
+  "license": "MIT",
+  "scripts": {
+    "dev:renderer": "vite",
+    "build:renderer": "vite build",
+    "build:electron": "esbuild electron/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/main.cjs && esbuild electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.cjs",
+    "build": "tsc --noEmit && pnpm build:renderer && pnpm build:electron",
+    "start": "pnpm build && electron .",
+    "test": "vitest run",
+    "package:mac": "pnpm build && electron-builder --mac dmg zip --arm64",
+    "package:win": "pnpm build && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@pixi-spine/runtime-3.8": "4.0.6",
+    "@pixi-spine/runtime-4.1": "4.0.6",
+    "pixi-spine": "4.0.6",
+    "pixi.js": "7.4.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.1",
+    "playwright-core": "^1.51.1",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  },
+  "build": {
+    "appId": "io.github.trombecryb.rintohsakadesktoppet",
+    "productName": "远坂凛 桌宠",
+    "directories": {
+      "output": "../10_Deliverables/electron-dist"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../08_Automation/local_tts_server.py",
+        "to": "local_tts_server.py"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.entertainment",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": null
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
+  },
+  "private": true
+}

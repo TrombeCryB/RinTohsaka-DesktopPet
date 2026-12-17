@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RIN Speech Bubble</title>
+    <style>
+      :root {
+        --bg-alpha: 0.82;
+        --border-alpha: 0.52;
+        --shadow-alpha: 0.42;
+        --nixie: #95d6ff;
+        --text-main: #f8f6f2;
+        --text-cn: #cfd6e8;
+      }
+
+      * {
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent !important;
+        font-family: "Baskerville","Songti SC","Hiragino Mincho ProN",serif;
+      }
+
+      .wrap {
+        position: relative;
+        width: 100%;
+        padding: 6px 10px 11px;
+      }
+
+      .wrap.place-left {
+        padding: 6px 11px 6px 8px;
+      }
+
+      .wrap.place-right {
+        padding: 6px 8px 6px 11px;
+      }
+
+      .wrap.place-bottom {
+        padding: 6px 10px;
+      }
+
+      .bubble {
+        position: relative;
+        background: rgba(18, 19, 38, var(--bg-alpha));
+        border: 1px solid rgba(113, 179, 241, var(--border-alpha));
+        border-radius: 12px;
+        padding: 9px 12px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, var(--shadow-alpha)), 0 0 12px rgba(129, 206, 255, 0.12);
+        cursor: pointer;
+        max-height: 248px;
+        overflow-y: auto;
+        animation: popIn 0.16s ease-out;
+        transition: background-color 0.14s ease, border-color 0.14s ease;
+      }
+
+      @keyframes popIn {
+        from { opacity: 0; transform: translateY(4px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 5px;
+        font-size: 10.5px;
+        letter-spacing: 0.08em;
+        color: var(--nixie);
+        font-weight: 700;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.72);
+      }
+
+      .badge {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(129, 206, 255, 0.18);
+        border: 1px solid rgba(129, 206, 255, 0.45);
+        font-size: 10px;
+      }
+
+      .text-jp {
+        font-size: 13px;
+        line-height: 1.48;
+        color: var(--text-main);
+        word-break: break-word;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+      }
+
+      .text-cn {
+        margin-top: 4px;
+        font-size: 11px;
+        line-height: 1.4;
+        color: var(--text-cn);
+        word-break: break-word;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78);
+      }
+
+      /* Zero-seam clipped triangle tail (no double-alpha overlap at low opacity!) */
+      .tail {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background: rgba(18, 19, 38, var(--bg-alpha));
+        border-right: 1px solid rgba(113, 179, 241, var(--border-alpha));
+        border-bottom: 1px solid rgba(113, 179, 241, var(--border-alpha));
+        clip-path: polygon(100% 0, 100% 100%, 0 100%);
+        pointer-events: none;
+        display: none;
+      }
+
+      .wrap.place-top .tail {
+        display: block;
+        bottom: 6px;
+        left: var(--tail-offset, 50%);
+        transform: translateX(-50%) rotate(45deg);
+      }
+
+      .wrap.place-left .tail {
+        display: block;
+        right: 6px;
+        top: var(--tail-offset, 34px);
+        transform: translateY(-50%) rotate(-45deg);
+      }
+
+      .wrap.place-right .tail {
+        display: block;
+        left: 6px;
+        top: var(--tail-offset, 34px);
+        transform: translateY(-50%) rotate(135deg);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap" class="wrap place-top">
+      <div id="bubble" class="bubble" title="点击关闭并停止语音">
+        <div class="header">
+          <span>RIN TOHSAKA</span>
+          <span id="badge" class="badge">RIN</span>
+        </div>
+        <div id="textJp" class="text-jp"></div>
+        <div id="textCn" class="text-cn" style="display: none;"></div>
+      </div>
+      <div class="tail"></div>
+    </div>
+
+    <script>
+      const root = document.documentElement;
+      const wrap = document.getElementById('wrap');
+      const bubble = document.getElementById('bubble');
+      const badge = document.getElementById('badge');
+      const textJp = document.getElementById('textJp');
+      const textCn = document.getElementById('textCn');
+
+      bubble.addEventListener('click', () => {
+        window.rin?.dismissBubble?.();
+      });
+
+      function applyOpacity(rawAlpha) {
+        const a = Math.max(0.15, Math.min(1, Number(rawAlpha)));
+        if (!Number.isFinite(a)) return;
+        root.style.setProperty('--bg-alpha', a.toFixed(2));
+        root.style.setProperty('--border-alpha', Math.min(0.65, 0.24 + a * 0.36).toFixed(2));
+        root.style.setProperty('--shadow-alpha', (a * 0.52).toFixed(2));
+      }
+
+      function applyPayload(data) {
+        if (typeof data.bgOpacity === 'number') applyOpacity(data.bgOpacity);
+        badge.textContent = (data.isError ? 'ERROR' : (data.tag || 'RIN')).toUpperCase();
+        textJp.textContent = data.text || '';
+        if (data.textCn && !data.isError) {
+          textCn.textContent = data.textCn;
+          textCn.style.display = 'block';
+        } else {
+          textCn.textContent = '';
+          textCn.style.display = 'none';
+        }
+        bubble.style.animation = 'none';
+        void bubble.offsetWidth;
+        bubble.style.animation = '';
+
+        requestAnimationFrame(() => {
+          const h = Math.ceil(wrap.getBoundingClientRect().height);
+          window.rin?.reportBubbleHeight?.(h, data.seq || 0);
+        });
+      }
+
+      function applyPlacement(info) {
+        wrap.className = 'wrap place-' + (info.placement || 'top');
+        if (typeof info.tailOffsetPx === 'number') {
+          wrap.style.setProperty('--tail-offset', info.tailOffsetPx + 'px');
+        }
+      }
+
+      window.rin?.onBubbleRender?.(applyPayload);
+      window.rin?.onBubblePlacement?.(applyPlacement);
+    </script>
+  </body>
+</html>
