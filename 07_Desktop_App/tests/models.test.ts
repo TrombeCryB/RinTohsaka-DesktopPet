@@ -39,3 +39,18 @@ it('indexes local recordings and ignores external symlinks', () => {
     fs.rmSync(dir, { recursive: true });
   }
 });
+
+it('loads every local character preset, including any paired scene layers', () => {
+  const dir = path.resolve(__dirname, '../public/character');
+  if (!fs.existsSync(path.join(dir, 'index.json'))) return;
+  const library = new ModelLibrary(path.join(dir, 'unused-user-index.json'), dir);
+  const items = library.list();
+  expect(items.length).toBe(5);
+  for (const info of items) {
+    expect(info.bundled).toBe(true);
+    const model = library.load(info.id);
+    expect(model.bytes.length).toBeGreaterThan(1000);
+    if (model.kind === 'skel') expect(Object.keys(model.pages || {}).length).toBeGreaterThan(0);
+    if (info.id === 'builtin-stage') expect(model.background?.kind).toBe('skel');
+  }
+});

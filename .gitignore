@@ -21,3 +21,8 @@ __pycache__/
 api_token
 *-settings.json
 *.jsonl
+
+07_Desktop_App/public/character/
+07_Desktop_App/public/voices/voices_manifest.json
+08_Automation/wille.txt
+08_Automation/spot.txt

@@ -49,6 +49,8 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const portable = useRef<Awaited<ReturnType<typeof openPortable>> | undefined>(undefined);
   const loading = useRef(false);
+  const pointer = useRef({ x: 0, y: 0 });
+  const speech = useRef('');
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [activeModel, setActiveModel] = useState('');
   const [clips, setClips] = useState<string[]>([]);
@@ -114,6 +116,8 @@ export function App() {
   const [editingHistoryId, setEditingHistoryId] = useState<string>('');
   const [editJpDraft, setEditJpDraft] = useState('');
   const [editCnDraft, setEditCnDraft] = useState('');
+  const [voiceGroup, setVoiceGroup] = useState('');
+  const [query, setQuery] = useState('');
   const [customVoiceCount, setCustomVoiceCount] = useState(0);
 
   // Expression blending & voice library filter state
@@ -376,7 +380,10 @@ export function App() {
     try {
       const list = await window.rin.models();
       setModels(list);
-      const skin = list.find((m) => m.id === skinId) || { id: 'widget', kind: 'widget' };
+      const skin = (skinId === 'default' ? list[0] : list.find((m) => m.id === skinId)) || {
+        id: 'widget',
+        kind: 'widget',
+      };
       const engine = engineRef.current;
       let next: typeof portable.current;
       const canvas = document.createElement('canvas');
@@ -387,7 +394,11 @@ export function App() {
         const { openPortable } = await import('./engine/portableModel');
         host.current.appendChild(canvas);
         try {
-          next = await openPortable(await window.rin.modelData(skin.id), canvas);
+          next = await openPortable(await window.rin.modelData(skin.id), canvas, (dt) => ({
+            ...pointer.current,
+            lip: voiceRef.current?.sampleLipSync(dt).openY || 0,
+            speaking: voiceRef.current?.isSpeaking() || false,
+          }));
         } catch (e) {
           canvas.remove();
           throw e;
@@ -402,8 +413,9 @@ export function App() {
       setClips(next?.names || []);
       const eff = fsmRef.current.dispatch({ type: 'SKIN_CHANGE_DONE', skinId: skin.id });
       if (eff.expression) exprCtrlRef.current.setExpression(eff.expression);
-      window.rin?.saveSettings({ skinId: skin.id });
-      if (speakReaction && autoVoiceRef.current) {
+      window.rin?.saveSettings({ skinId: skin.id, characterPackSeen: list.some((m) => m.bundled) });
+      if (speakReaction && skin.kind !== 'widget') setPanelOpen(false);
+      if (speakReaction && skin.kind !== 'widget' && autoVoiceRef.current) {
         if (eff.voiceId) voiceRef.current?.playVoiceId(eff.voiceId);
       }
     } catch (e: any) {
@@ -443,6 +455,7 @@ export function App() {
 
   const triggerMotion = useCallback((motion: string) => {
     fsmRef.current.dispatch({ type: 'USER_SET_MOTION', motion });
+    portable.current?.play(motion, true);
     motionCtrlRef.current.setMotion(motion);
   }, []);
 
@@ -486,6 +499,7 @@ export function App() {
     const unsubFsm = fsmRef.current.subscribe((snap) => setPetState(snap));
 
     const voice = new VoiceEngine((vs) => {
+      speech.current = vs.speaking ? vs.subtitle || '' : '';
       setIsSpeaking(vs.speaking);
       if (bubbleTimerRef.current) {
         window.clearTimeout(bubbleTimerRef.current);
@@ -572,7 +586,7 @@ export function App() {
       if (info) setApiInfo(info);
       await syncCustomVoicePack();
 
-      let initSkin = 'widget';
+      let initSkin = 'default';
       if (saved) {
         if (typeof saved.skinId === 'string') initSkin = saved.skinId;
         if (typeof saved.scale === 'number') {
@@ -613,18 +627,22 @@ export function App() {
           setColabEndpoint(saved.colabGradioUrl);
       }
 
+      if (initSkin === 'widget' && !saved?.characterPackSeen) initSkin = 'default';
       await switchSkin(initSkin, false);
-      if (initSkin !== 'widget')
-        showTimedBubble(
-          'まずは目の前のことを整理しましょう。付き合うわよ。',
-          'RIN',
-          4200,
-          '先把手头的事理清楚吧。我陪你。',
-        );
+      if (
+        initSkin !== 'widget' &&
+        manifest?.voices.length &&
+        !saved?.muted &&
+        saved?.autoVoiceOnExpression !== false
+      ) {
+        if (!['builtin-aim', 'builtin-cover'].includes(initSkin)) portable.current?.play('greeting', true);
+        if (fsmRef.current.getSnapshot().skinId !== 'widget') await voice.playVoiceId('evt_startup');
+      }
     })();
 
     // IPC listeners from Electron Main Process
     const unsubCursor = window.rin?.onGlobalCursor(({ normX, normY }) => {
+      pointer.current = { x: normX, y: normY };
       motionCtrlRef.current.setGazeTarget(normX, normY);
     });
     const unsubToggle = window.rin?.onToggleControls(() => setPanelOpen((o) => !o));
@@ -656,6 +674,7 @@ export function App() {
       } else if (cmd === 'speak') {
         handleSpeak(payload as any);
       } else if (cmd === 'look-at' && typeof payload.x === 'number' && typeof payload.y === 'number') {
+        pointer.current = { x: payload.x, y: payload.y };
         motionCtrlRef.current.setGazeTarget(payload.x, payload.y);
       } else if (cmd === 'notification' && typeof payload.text === 'string') {
         if (typeof payload.agentStatus === 'string') {
@@ -702,8 +721,8 @@ export function App() {
       speak: (opts) => handleSpeak(opts),
       getState: () => ({
         ...fsmRef.current.getSnapshot(),
-        subtitle,
-        isSpeaking,
+        subtitle: speech.current,
+        isSpeaking: voice.isSpeaking(),
         voicesCount: voice.getVoices().length,
       }),
       getRenderStats: () => ({ ...engine.getStats() }),
@@ -866,12 +885,13 @@ export function App() {
       type: hit === 'head' ? 'USER_CLICK_HEAD' : 'USER_CLICK_BODY',
     });
     if (eff.motion) motionCtrlRef.current.setMotion(eff.motion);
+    portable.current?.play(eff.voiceId === 'evt_poke_spam' ? 'Angry' : 'click', true);
     if (autoVoiceOnExpr) {
       if (eff.voiceId === 'evt_poke_spam') {
         if (eff.expression) exprCtrlRef.current.setExpression(eff.expression);
         voiceRef.current?.playVoiceId('evt_poke_spam');
       } else {
-        const cats = hit === 'head' ? ['nickname', 'tsundere', 'shy'] : ['daily', 'tsundere', 'science', 'iconic'];
+        const cats = hit === 'head' ? ['短句'] : ['日常'];
         voiceRef.current?.playRandomOfficial(cats).then((played) => {
           if (played && played.expression in EXPRESSION_MAP) {
             exprCtrlRef.current.setExpression({ primary: played.expression as ExpressionName });
@@ -1170,18 +1190,21 @@ export function App() {
                       className={'chip-btn ' + (activeModel === m.id ? 'active' : '')}
                       onClick={() => switchSkin(m.id)}
                     >
+                      {activeModel === m.id ? '✓  ' : ''}
                       {m.nameCn}
                     </button>
-                    <button
-                      className="chip-btn"
-                      onClick={async () => {
-                        await window.rin?.removeModel(m.id);
-                        setModels(await window.rin!.models());
-                        if (activeModel === m.id) await switchSkin('widget', false);
-                      }}
-                    >
-                      移除
-                    </button>
+                    {!m.bundled && (
+                      <button
+                        className="chip-btn"
+                        onClick={async () => {
+                          await window.rin?.removeModel(m.id);
+                          setModels(await window.rin!.models());
+                          if (activeModel === m.id) await switchSkin('widget', false);
+                        }}
+                      >
+                        移除
+                      </button>
+                    )}
                   </div>
                 ))}
                 <div className="ai-btn-row">
@@ -1200,7 +1223,7 @@ export function App() {
                   </div>
                 )}
                 <p className="guide">
-                  支持 P2L、PNG、WebP 和 Spine 3.8 / 4.0 / 4.1。选择 .skel、.skel.txt 或 .json
+                  支持 P2L、PNG、WebP 和 Spine 3.8 / 4.0 / 4.1 / 4.2。选择 .skel、.skel.txt 或 .json
                   时，请将同名图集和纹理放在同一目录。移除模型会保留源文件。
                 </p>
                 <div className="section-label">本地语音 · {voices.length} 条</div>
@@ -1226,7 +1249,7 @@ export function App() {
             )}
             {activeTab === 'expressions' && (
               <>
-                <div className="section-label">表情 · P2L 参数及同名 Spine 动作</div>
+                <div className="section-label">表情与语音联动</div>
                 <div className="expr-grid">
                   {EXPRESSIONS.map((e) => (
                     <button
@@ -1246,77 +1269,112 @@ export function App() {
                   ))}
                 </div>
 
-                <div className="section-label">表情混合（如 Thinking + Embarrassed）</div>
-                <div className="row-control">
-                  <span>叠加表情</span>
-                  <select
-                    className="input-box"
-                    style={{ width: 145 }}
-                    value={secondaryExpr}
-                    onChange={(e) => {
-                      const val = e.target.value as ExpressionName | '';
-                      setSecondaryExpr(val);
-                      triggerExpression(
-                        petState.expression.primary,
-                        val ? (val as ExpressionName) : undefined,
-                        blendWeight,
-                        false,
-                      );
-                    }}
-                  >
-                    <option value="">无叠加</option>
-                    {EXPRESSIONS.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.id} ({e.labelCn})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="row-control">
-                  <span>混合权重 ({Math.round(blendWeight * 100)}%)</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={blendWeight}
-                    onChange={(e) => {
-                      const w = Number(e.target.value);
-                      setBlendWeight(w);
-                      if (secondaryExpr) {
-                        triggerExpression(petState.expression.primary, secondaryExpr as ExpressionName, w, false);
-                      }
-                    }}
-                  />
-                </div>
-
+                {models.find((m) => m.id === activeModel)?.kind === 'p2lrt' && (
+                  <>
+                    <div className="section-label">表情混合（如 Thinking + Embarrassed）</div>
+                    <div className="row-control">
+                      <span>叠加表情</span>
+                      <select
+                        className="input-box"
+                        style={{ width: 145 }}
+                        value={secondaryExpr}
+                        onChange={(e) => {
+                          const val = e.target.value as ExpressionName | '';
+                          setSecondaryExpr(val);
+                          triggerExpression(
+                            petState.expression.primary,
+                            val ? (val as ExpressionName) : undefined,
+                            blendWeight,
+                            false,
+                          );
+                        }}
+                      >
+                        <option value="">无叠加</option>
+                        {EXPRESSIONS.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.id} ({e.labelCn})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="row-control">
+                      <span>混合权重 ({Math.round(blendWeight * 100)}%)</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={blendWeight}
+                        onChange={(e) => {
+                          const w = Number(e.target.value);
+                          setBlendWeight(w);
+                          if (secondaryExpr) {
+                            triggerExpression(
+                              petState.expression.primary,
+                              secondaryExpr as ExpressionName,
+                              w,
+                              false,
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="section-label">本地语音 · {voices.length} 条</div>
                 {!voices.length && (
                   <button className="chip-btn" onClick={() => setActiveTab('skins')}>
                     前往导入语音
                   </button>
                 )}
-                <div className="voice-list">
-                  {voices.map((v) => (
+                <div className="voice-filter-row">
+                  {['', ...new Set(voices.map((v) => v.category))].map((k) => (
                     <button
-                      key={v.id}
-                      className="voice-row"
-                      onClick={() => {
-                        if (v.expression in EXPRESSION_MAP) {
-                          triggerExpression(v.expression as ExpressionName, undefined, 0, false);
-                        }
-                        voiceRef.current?.playVoiceId(v.id);
-                      }}
+                      key={k}
+                      className={'chip-btn ' + (k === voiceGroup ? 'active' : '')}
+                      onClick={() => setVoiceGroup(k)}
                     >
-                      <div className="voice-row-top">
-                        <span className={`voice-src-tag ${v.source === 'recording' ? 'orig' : 'ai'}`}>
-                          {v.sourceTag || (v.source === 'recording' ? '本地录音' : '自定义')}
-                        </span>
-                        <span className="voice-row-jp">{v.subtitle}</span>
-                      </div>
-                      {v.subtitleCn && <div className="voice-row-cn">{v.subtitleCn}</div>}
+                      {k || '全部'}
                     </button>
                   ))}
+                </div>
+                <input
+                  className="input-box"
+                  placeholder="搜索台词或场景"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <div className="voice-list">
+                  {voices
+                    .filter(
+                      (v) =>
+                        (!voiceGroup || v.category === voiceGroup) &&
+                        [v.subtitle, v.subtitleCn, v.sourceTag]
+                          .join(' ')
+                          .toLowerCase()
+                          .includes(query.toLowerCase().trim()),
+                    )
+                    .map((v) => (
+                      <button
+                        key={v.id}
+                        className="voice-row"
+                        onClick={() => {
+                          if (v.expression in EXPRESSION_MAP) {
+                            triggerExpression(v.expression as ExpressionName, undefined, 0, false);
+                          }
+                          if (activeModel) setPanelOpen(false);
+                          voiceRef.current?.playVoiceId(v.id);
+                        }}
+                      >
+                        <div className="voice-row-top">
+                          <span className={`voice-src-tag ${v.source === 'recording' ? 'orig' : 'ai'}`}>
+                            {v.sourceTag || (v.source === 'recording' ? '本地录音' : '自定义')}
+                          </span>
+                          <span className="voice-row-jp">{v.subtitle}</span>
+                        </div>
+                        {v.subtitleCn && <div className="voice-row-cn">{v.subtitleCn}</div>}
+                      </button>
+                    ))}
                 </div>
               </>
             )}
@@ -1327,27 +1385,65 @@ export function App() {
                   <>
                     <div className="section-label">Spine 动作</div>
                     <div className="expr-grid">
-                      {clips.map((n) => (
-                        <button key={n} className="chip-btn" onClick={() => portable.current?.play(n, true)}>
-                          {n}
+                      {clips
+                        .filter((n) => !n.startsWith('talk_'))
+                        .map((n) => (
+                          <button
+                            key={n}
+                            className="chip-btn"
+                            onClick={() => {
+                              setPanelOpen(false);
+                              portable.current?.play(n, true);
+                            }}
+                          >
+                            {(
+                              {
+                                idle: '待机',
+                                click: '轻触',
+                                greeting: '问候',
+                                celebrate: '庆祝',
+                                celebrate_idle: '庆祝待机',
+                                'idle+celebrate': '待机与庆祝',
+                                angry: '生气',
+                                surprise: '惊讶',
+                                think: '思考',
+                                go: '坚定',
+                                action: '互动',
+                                expression_0: '默认表情',
+                                aim_idle: '瞄准待机',
+                                aim_fire: '射击',
+                                aim_hit: '受击',
+                                cover_hit: '受击',
+                                cover_idle: '掩体待机',
+                                cover_reload: '装填',
+                                cover_stun: '眩晕',
+                                to_aim: '举枪',
+                                to_cover: '隐蔽',
+                                aim_x: '横向瞄准',
+                                aim_y: '纵向瞄准',
+                              } as Record<string, string>
+                            )[n] || n}
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
+                {models.find((m) => m.id === activeModel)?.kind === 'p2lrt' && (
+                  <>
+                    <div className="section-label">P2L 动作 ({ALL_MOTIONS.length} 种)</div>
+                    <div className="expr-grid">
+                      {ALL_MOTIONS.map((m) => (
+                        <button
+                          key={m}
+                          className={`chip-btn ${petState.motion === m ? 'active' : ''}`}
+                          onClick={() => triggerMotion(m)}
+                        >
+                          {MOTION_LABELS[m] || m}
                         </button>
                       ))}
                     </div>
                   </>
                 )}
-                <div className="section-label">P2L 动作 ({ALL_MOTIONS.length} 种)</div>
-                <div className="expr-grid">
-                  {ALL_MOTIONS.map((m) => (
-                    <button
-                      key={m}
-                      className={`chip-btn ${petState.motion === m ? 'active' : ''}`}
-                      onClick={() => triggerMotion(m)}
-                    >
-                      {MOTION_LABELS[m] || m}
-                    </button>
-                  ))}
-                </div>
-
                 <div className="section-label">独立道具开关 (7 种)</div>
                 <div className="expr-grid">
                   {PROP_CATALOG.map((p) => (
@@ -2078,29 +2174,31 @@ export function App() {
                     ))}
                   </div>
                 </div>
-                <div className="row-control">
-                  <span>P2L 手臂姿势</span>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {(
-                      [
-                        ['auto', '跟随表情'],
-                        ['relaxed', '自然垂手'],
-                        ['crossed', '抱臂'],
-                      ] as const
-                    ).map(([pm, lbl]) => (
-                      <button
-                        key={pm}
-                        className={`chip-btn ${armPoseMode === pm ? 'active' : ''}`}
-                        onClick={() => {
-                          armPoseModeRef.current = pm;
-                          setArmPoseMode(pm);
-                        }}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
+                {models.find((m) => m.id === activeModel)?.kind === 'p2lrt' && (
+                  <div className="row-control">
+                    <span>P2L 手臂姿势</span>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {(
+                        [
+                          ['auto', '跟随表情'],
+                          ['relaxed', '自然垂手'],
+                          ['crossed', '抱臂'],
+                        ] as const
+                      ).map(([pm, lbl]) => (
+                        <button
+                          key={pm}
+                          className={`chip-btn ${armPoseMode === pm ? 'active' : ''}`}
+                          onClick={() => {
+                            armPoseModeRef.current = pm;
+                            setArmPoseMode(pm);
+                          }}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="scale-control-card">
                   <div className="scale-control-top">
                     <span>

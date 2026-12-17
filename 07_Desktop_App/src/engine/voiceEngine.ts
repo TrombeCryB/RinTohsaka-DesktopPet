@@ -379,7 +379,7 @@ export class VoiceEngine {
       const elapsedSec = (performance.now() - this.startedAt) / 1000;
       const idx = Math.floor(elapsedSec * 30);
       if (idx >= 0 && idx < this.activeEntry.rms_30fps.length) {
-        rawOpen = this.activeEntry.rms_30fps[idx];
+        rawOpen = Math.min(1,this.activeEntry.rms_30fps[idx]*5.2);
         const ph = elapsedSec * 7.5;
         lowBand = rawOpen * (0.5 + 0.5 * Math.sin(ph));
         midBand = rawOpen * (0.5 + 0.5 * Math.cos(ph * 1.3));

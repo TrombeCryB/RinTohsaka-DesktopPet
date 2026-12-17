@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@esotericsoftware/spine-webgl':
+        specifier: ~4.2.121
+        version: 4.2.121
       '@pixi-spine/runtime-3.8':
         specifier: 4.0.6
         version: 4.0.6(@pixi-spine/base@4.0.6(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/graphics@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))))(@pixi/mesh-extras@7.4.3(@pixi/core@7.4.3)(@pixi/mesh@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))))(@pixi/mesh@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))))(@pixi/core@7.4.3)
@@ -350,6 +353,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@esotericsoftware/spine-core@4.2.121':
+    resolution: {integrity: sha512-Bl2afem+0eS1tMl/phK1CKVxXrbXLuY2+MuxgvoxLdPG9a4oDTA1niPcJQTCvsbkVz6N6TqOca0wimR5QUGS9A==}
+
+  '@esotericsoftware/spine-webgl@4.2.121':
+    resolution: {integrity: sha512-FKhloGRJMzXSmA4onNxJ2yylA5GyXkRa75M3zSJQQ87WNkhh/cvriCRUpJc6xoQk7Q/3ZnV3JZtabM2WFyxrvQ==}
 
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
@@ -2445,6 +2454,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.12':
     optional: true
+
+  '@esotericsoftware/spine-core@4.2.121': {}
+
+  '@esotericsoftware/spine-webgl@4.2.121':
+    dependencies:
+      '@esotericsoftware/spine-core': 4.2.121
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:

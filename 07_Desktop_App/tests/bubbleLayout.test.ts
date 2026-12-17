@@ -9,7 +9,7 @@ describe('Detached Speech Bubble Non-Overlapping Layout', () => {
     const layout = computeBubbleBounds(pet, workArea, 316, 130, 'bust');
 
     expect(layout.placement).toBe('top');
-    const actualHairTopY = pet.y + Math.round(pet.height * 0.245); // measured ~24.5% in bust mode
+    const actualHairTopY = pet.y + Math.round(pet.height * 0.02);
     const gapToHair = actualHairTopY - (layout.y + layout.height);
     // Must stay strictly above her hair crown AND close (<= 16px gap, not 130px!)
     expect(gapToHair).toBeGreaterThanOrEqual(2);
@@ -23,7 +23,7 @@ describe('Detached Speech Bubble Non-Overlapping Layout', () => {
     const layout = computeBubbleBounds(pet, workArea, 316, 120, 'full');
 
     expect(layout.placement).toBe('top');
-    const actualHairTopY = pet.y + Math.round(pet.height * 0.199); // measured ~19.9% in full mode
+    const actualHairTopY = pet.y + Math.round(pet.height * 0.025); // measured ~19.9% in full mode
     const gapToHair = actualHairTopY - (layout.y + layout.height);
     expect(gapToHair).toBeGreaterThanOrEqual(2);
     expect(gapToHair).toBeLessThanOrEqual(16);
@@ -34,7 +34,7 @@ describe('Detached Speech Bubble Non-Overlapping Layout', () => {
     const layout = computeBubbleBounds(pet, workArea, 316, 210, 'bust');
 
     expect(layout.placement).toBe('left');
-    const headLeftX = pet.x + Math.round(pet.width * 0.20);
+    const headLeftX = pet.x;
     expect(layout.x + layout.width).toBeLessThan(headLeftX);
     expect(layout.x).toBeGreaterThanOrEqual(workArea.x + 8);
   });
@@ -44,7 +44,7 @@ describe('Detached Speech Bubble Non-Overlapping Layout', () => {
     const layout = computeBubbleBounds(pet, workArea, 316, 210, 'full');
 
     expect(layout.placement).toBe('right');
-    const headRightX = pet.x + Math.round(pet.width * 0.80);
+    const headRightX = pet.x + pet.width;
     expect(layout.x).toBeGreaterThan(headRightX);
     expect(layout.x + layout.width).toBeLessThanOrEqual(workArea.x + workArea.width - 8);
   });

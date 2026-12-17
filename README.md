@@ -2,6 +2,16 @@
 
 Fate/stay night 主题桌面伙伴，支持 macOS Apple Silicon 和 Windows x64。基于 [Project CHRISTINA](https://github.com/TrombeCryB/Project-CHRISTINA/tree/5582b5674769a5d19188a45165057fdc571d4001/07_Desktop_App) 的 Electron、React、P2L 和对话引擎。
 
+### 本地角色包
+
+默认以「命运之夜」透明动态角色启动。可切换至场景模式、初始立绘、契约立绘或命运之夜立绘。支持 135 条常规语音及 14 条短句，口型由音量和原模型的嘴型部件驱动。
+
+在项目根目录运行以下命令导入自己的资源。需要 Python 3.10+ 和 ffmpeg。解压目录应包含 art、voice、voice_spot 和 voice_manifest.json。本地可选字幕文件为 `08_Automation/spot.txt`，每行按录音顺序存放日文和中文，中间用 `|` 分隔。
+
+```sh
+python3 08_Automation/import_character.py "/path/to/雀魂_远坂凛"
+```
+
 ### 运行
 
 使用 Node.js 22 和 pnpm 11。进入项目目录后执行
@@ -12,13 +22,13 @@ pnpm install --frozen-lockfile
 pnpm start
 ```
 
-首次启动显示文字卡片。拖动标题可移动窗口，右键打开控制面板。快捷键 Cmd/Ctrl+Alt+Shift+3 切换显示，Cmd/Ctrl+Alt+Shift+4 切换点击穿透。可从系统托盘恢复。
+没有本地角色包时显示文字卡片。拖动角色或卡片标题可移动窗口，右键打开控制面板。快捷键 Cmd/Ctrl+Alt+Shift+3 切换显示，Cmd/Ctrl+Alt+Shift+4 切换点击穿透。可从系统托盘恢复。
 
 ### 模型与声音
 
-项目不含角色模型、角色立绘、录音或权重。请使用自己有权使用的本地文件。模型按路径引用，移除条目不会删除原文件。
+Git 仓库不含角色模型、立绘、录音、字幕包或权重。请使用自己有权使用的本地文件。通过面板导入的模型按路径引用，移除条目不会删除原文件。
 
-- 在「模型」中选择 .p2lrt、PNG、WebP 或 Spine 3.8 / 4.0 / 4.1 的 .skel、.skel.txt、.json。Spine 的同名 .atlas 或 .atlas.txt 和图集列出的纹理须在同一目录。每个骨骼独立导入。动画可在「动作道具」选择。
+- 在「模型」中选择 .p2lrt、PNG、WebP 或 Spine 3.8 / 4.0 / 4.1 / 4.2 的 .skel、.skel.txt、.json。Spine 的同名 .atlas 或 .atlas.txt 和图集列出的纹理须在同一目录。动画可在「动作道具」选择。
 - P2L 的表情、视线、口型和手臂随模型参数生效。Spine 播放文件自带动画，静态图片只显示立绘。未集成 Cubism Core。
 - 在「模型」导入音频目录，支持 MP3、WAV、OGG、M4A 和 FLAC。无清单时仅按文件名浏览试听。需要按台词匹配语音时，在目录中放置 custom_voices_manifest.json，例如
 
@@ -36,4 +46,4 @@ pnpm start
 
 ### 第三方组件
 
-PSD2Live WebGL Player 和 WASM 运行时沿用原项目，见 [上游说明](https://github.com/TrombeCryB/Project-CHRISTINA/blob/main/THIRD_PARTY_LICENSES.md)。使用 Spine 运行时前请查阅 [Spine 许可协议](07_Desktop_App/public/SPINE-LICENSE)。角色及作品名称属于各自权利人。
+PSD2Live WebGL Player 和 WASM 运行时沿用原项目，见 [上游说明](https://github.com/TrombeCryB/Project-CHRISTINA/blob/main/THIRD_PARTY_LICENSES.md)。使用 Spine 运行时前请查阅 [Spine 许可协议](07_Desktop_App/public/SPINE-LICENSE) 和 [Spine 4.2 许可协议](07_Desktop_App/public/SPINE-4.2-LICENSE)。角色及作品名称属于各自权利人。

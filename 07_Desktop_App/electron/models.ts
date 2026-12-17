@@ -2,8 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
-export type ModelInfo = { id: string; nameCn: string; kind: string };
-export type ModelData = { kind: string; bytes: Uint8Array; atlas?: string; pages?: Record<string, Uint8Array> };
+export type ModelInfo = { id: string; nameCn: string; kind: string; bundled?: boolean };
+export type ModelData = {
+  kind: string;
+  bytes: Uint8Array;
+  background?: ModelData;
+  atlas?: string;
+  pages?: Record<string, Uint8Array>;
+};
 
 function read(file: string, limit = 64) {
   const stat = fs.lstatSync(file);
@@ -35,18 +41,29 @@ export function modelData(file: string): ModelData {
 
 export class ModelLibrary {
   private files: Record<string, string> = {};
-  constructor(private index: string) {
+  private builtins: (ModelInfo & { file: string; background?: string })[] = [];
+  constructor(
+    private index: string,
+    private dir = '',
+  ) {
+    if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
+      const items = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+      this.builtins = items.map((m: any) => ({ ...m, kind: path.extname(m.file).slice(1), bundled: true }));
+    }
     if (fs.existsSync(index)) this.files = JSON.parse(fs.readFileSync(index, 'utf8'));
   }
   list(): ModelInfo[] {
-    return Object.entries(this.files).map(([id, file]) => ({
-      id,
-      nameCn: path.basename(file),
-      kind: path
-        .extname(file.replace(/\.skel\.txt$/i, '.skel'))
-        .slice(1)
-        .toLowerCase(),
-    }));
+    return [
+      ...this.builtins,
+      ...Object.entries(this.files).map(([id, file]) => ({
+        id,
+        nameCn: path.basename(file),
+        kind: path
+          .extname(file.replace(/\.skel\.txt$/i, '.skel'))
+          .slice(1)
+          .toLowerCase(),
+      })),
+    ];
   }
   add(file: string) {
     modelData(file);
@@ -60,6 +77,12 @@ export class ModelLibrary {
     this.save();
   }
   load(id: string) {
+    const asset = this.builtins.find((m) => m.id === id);
+    if (asset) {
+      const model = modelData(path.join(this.dir, asset.file));
+      if (asset.background) model.background = modelData(path.join(this.dir, asset.background));
+      return model;
+    }
     if (!Object.hasOwn(this.files, id)) throw Error('请选择已导入的模型');
     return modelData(this.files[id]);
   }

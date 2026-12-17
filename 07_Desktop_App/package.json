@@ -16,6 +16,7 @@
     "package:win": "pnpm build && electron-builder --win nsis --x64"
   },
   "dependencies": {
+    "@esotericsoftware/spine-webgl": "~4.2.121",
     "@pixi-spine/runtime-3.8": "4.0.6",
     "@pixi-spine/runtime-4.1": "4.0.6",
     "pixi-spine": "4.0.6",

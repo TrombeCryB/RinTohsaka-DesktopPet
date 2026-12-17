@@ -16,7 +16,12 @@ async function texture(bytes: Uint8Array) {
   }
 }
 
-export async function openPortable(data: ModelData, canvas: HTMLCanvasElement) {
+export type FaceInput = (dt: number) => { x: number; y: number; lip: number; speaking: boolean };
+export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, sample: FaceInput) {
+  if (data.atlas && /4\.2\.\d+/.test(new TextDecoder().decode(data.bytes.slice(0, 200)))) {
+    const { open42 } = await import('./spine42');
+    return open42(data, canvas, sample);
+  }
   const textures = new Map<string, BaseTexture>();
   let app: Application<HTMLCanvasElement> | undefined;
   let lastAction = '';

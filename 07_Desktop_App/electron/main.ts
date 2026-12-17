@@ -54,7 +54,7 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   viewMode: 'full',
   showStatusChip: false,
   showQuickPills: true,
-  skinId: 'widget',
+  skinId: 'default',
   alwaysOnTop: true,
   clickThroughLocked: false,
   muted: false,
@@ -142,7 +142,7 @@ let dragAnchor: { cursorX: number; cursorY: number; winX: number; winY: number }
 let settings: PersistedSettings = { ...DEFAULT_SETTINGS };
 let latestRendererStatus: Record<string, unknown> = {
   coreState: 'Idle',
-  skinId: 'widget',
+  skinId: 'default',
   expression: 'Neutral',
   motion: 'idle',
   fps: 60,
@@ -181,6 +181,7 @@ function createTrayIcon(): Electron.NativeImage {
 
 function resolveWindowIconPath(): string | undefined {
   const candidates = [
+    path.join(__dirname, '../dist/character/icon.png'),
     path.join(__dirname, '../dist/props/prop_headphones.png'),
     path.join(__dirname, '../public/props/prop_headphones.png'),
   ];
@@ -1103,7 +1104,10 @@ else
       }
     });
     fs.mkdirSync(app.getPath('userData'), { recursive: true });
-    library = new ModelLibrary(path.join(app.getPath('userData'), 'models.json'));
+    library = new ModelLibrary(
+      path.join(app.getPath('userData'), 'models.json'),
+      path.resolve(__dirname, '../dist/character'),
+    );
     ipcMain.handle('models:list', () => library.list());
     ipcMain.handle('models:data', (_, id) => library.load(id));
     ipcMain.handle('models:remove', (_, id) => {

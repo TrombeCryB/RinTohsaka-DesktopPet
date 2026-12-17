@@ -109,7 +109,15 @@ describe('Project RIN Core Engine', () => {
 
     expect(PROP_CATALOG.length).toBe(7);
   });
-  it('ships an empty offline manifest',()=>{
-    expect(JSON.parse(fs.readFileSync(path.resolve(__dirname,'../public/voices/voices_manifest.json'),'utf8')).voices).toEqual([]);
+  it('checks the locally installed voice pack when present', () => {
+    const file = path.resolve(__dirname, '../public/voices/voices_manifest.json');
+    if (!fs.existsSync(file)) return;
+    const { voices } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(voices.length).toBe(149);
+    expect(new Set(voices.map((v: any) => v.id)).size).toBe(voices.length);
+    for (const v of voices) {
+      expect(fs.existsSync(path.join(path.dirname(file), v.file))).toBe(true);
+      expect(v.rms_30fps.length).toBeGreaterThan(0);
+    }
   });
 });
