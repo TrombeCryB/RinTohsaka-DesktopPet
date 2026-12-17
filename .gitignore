@@ -22,7 +22,8 @@ api_token
 *-settings.json
 *.jsonl
 
-07_Desktop_App/public/character/
-07_Desktop_App/public/voices/voices_manifest.json
-08_Automation/wille.txt
-08_Automation/spot.txt
+# Built-in assets ship with the companion. Keep other local imports private.
+!07_Desktop_App/public/character/*.skel
+!07_Desktop_App/public/character/*.atlas
+!07_Desktop_App/public/voices/*.mp3
+!07_Desktop_App/public/voices/*.wav

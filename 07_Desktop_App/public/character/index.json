@@ -1,0 +1,28 @@
+[
+  {
+    "id": "builtin-rin",
+    "nameCn": "命运之夜 · 透明",
+    "file": "2.skel"
+  },
+  {
+    "id": "builtin-stage",
+    "nameCn": "命运之夜 · 场景",
+    "file": "2.skel",
+    "background": "1.skel"
+  },
+  {
+    "id": "builtin-outfit1",
+    "nameCn": "远坂凛 · 初始",
+    "file": "outfit1.png"
+  },
+  {
+    "id": "builtin-outfit2",
+    "nameCn": "契约",
+    "file": "outfit2.png"
+  },
+  {
+    "id": "builtin-outfit3",
+    "nameCn": "命运之夜 · 立绘",
+    "file": "outfit3.png"
+  }
+]
