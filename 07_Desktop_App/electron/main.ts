@@ -173,22 +173,21 @@ function saveSettings(): void {
   } catch {}
 }
 
+function iconPath(name: string): string {
+  const built = path.join(__dirname, '../dist/icons', name);
+  return fs.existsSync(built) ? built : path.join(__dirname, '../public/icons', name);
+}
+
 function createTrayIcon(): Electron.NativeImage {
-  if (process.platform === 'darwin') return nativeImage.createEmpty();
-  const icon = resolveWindowIconPath();
-  return icon ? nativeImage.createFromPath(icon).resize({ width: 22, height: 22 }) : nativeImage.createEmpty();
+  // Electron loads the sibling @2x representation for Retina displays.
+  const portrait = nativeImage.createFromPath(iconPath('tray.png'));
+  portrait.setTemplateImage(false);
+  return portrait;
 }
 
 function resolveWindowIconPath(): string | undefined {
-  const candidates = [
-    path.join(__dirname, '../dist/character/icon.png'),
-    path.join(__dirname, '../dist/props/prop_headphones.png'),
-    path.join(__dirname, '../public/props/prop_headphones.png'),
-  ];
-  for (const p of candidates) {
-    if (fs.existsSync(p)) return p;
-  }
-  return undefined;
+  const icon = iconPath('app.png');
+  return fs.existsSync(icon) ? icon : undefined;
 }
 
 function ensureBubbleWindow(): BrowserWindow {
@@ -415,7 +414,10 @@ function createMainWindow(): void {
       const headCy = b.y + b.height * 0.24;
       const normX = Math.max(-1, Math.min(1, (pt.x - headCx) / 520));
       const normY = Math.max(-1, Math.min(1, (headCy - pt.y) / 420));
-      win.webContents.send('pet:global-cursor', { normX, normY });
+      const zoom = win.webContents.getZoomFactor();
+      win.webContents.send('pet:global-cursor', {
+        normX, normY, cursor: { x: (pt.x - b.x) / zoom, y: (pt.y - b.y) / zoom },
+      });
     } catch {}
   }, 33);
 }
@@ -1135,7 +1137,6 @@ else
     }
     try {
       tray = new Tray(createTrayIcon());
-      if (process.platform === 'darwin') tray.setTitle('远坂凛');
       tray.setToolTip('Project RIN — 远坂凛 桌宠');
       rebuildTrayMenu();
     } catch (e) {

@@ -1,3 +1,4 @@
+import { Gaze } from './gaze';
 import * as S from '@esotericsoftware/spine-webgl';
 import type { ModelData } from '../../electron/models';
 
@@ -62,9 +63,10 @@ export async function open42(
     const bounds = character.sk.getBoundsRect();
     const stage = layers[0].sk.getBoundsRect();
     const mouth = character.sk.findBone('naodai_38');
-    const eyes = ['naodai_34', 'naodai_26'].map((n) => character.sk.findBone(n));
-    let gazeX = 0,
-      gazeY = 0;
+    // Slots 27 and 34 carry the irises, 26 and 33 are the specular highlights.
+    // The mesh in slot 27 is weighted to bone 24.
+    const eyes = [24, 34, 26, 33].map((id) => character.sk.findBone('naodai_' + id));
+    const gaze = new Gaze();
     if (!(bounds.width > 0 && bounds.height > 0)) throw Error('骨骼中没有可见内容');
     let bust = false,
       target = 60,
@@ -109,9 +111,6 @@ export async function open42(
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const face = sample(dt);
-      const smooth = 1 - Math.exp(-dt * 10);
-      gazeX += (face.x - gazeX) * smooth;
-      gazeY += (face.y - gazeY) * smooth;
       scene.begin();
       for (const { sk, state, pma } of layers) {
         state.update(dt);
@@ -139,18 +138,26 @@ export async function open42(
               mouth.scaleY = y;
             });
           }
-          for (const b of eyes) {
-            if (!b) continue;
-            const { x, y } = b;
-            b.x += gazeX * 3;
-            b.y += gazeY * 2;
-            reset.push(() => {
-              b.x = x;
-              b.y = y;
-            });
-          }
         }
         sk.updateWorldTransform(S.Physics.update);
+        const [left, right] = eyes;
+        if (sk === character.sk && left && right) {
+          const rect = canvas.getBoundingClientRect();
+          const camera = scene.camera;
+          const scale = rect.width / camera.viewportWidth;
+          gaze.update(dt, face,
+            rect.left + rect.width / 2 + ((left.worldX + right.worldX) / 2 - camera.position.x) * scale,
+            rect.top + rect.height / 2 - ((left.worldY + right.worldY) / 2 - camera.position.y) * scale,
+            Math.abs(left.worldX - right.worldX) * scale,
+          );
+          // World transforms are rebuilt each frame. Both eyes move together even
+          // though their parents have different rotations.
+          for (const eye of eyes) {
+            if (!eye) continue;
+            eye.worldX += gaze.x * 10;
+            eye.worldY += gaze.y * 6;
+          }
+        }
         scene.drawSkeleton(sk, pma);
         for (const restore of reset) restore();
       }

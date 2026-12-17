@@ -57,6 +57,7 @@
         "to": "local_tts_server.py"
       }
     ],
+    "icon": "public/icons/app.png",
     "mac": {
       "category": "public.app-category.entertainment",
       "target": [

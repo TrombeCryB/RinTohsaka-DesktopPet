@@ -1,3 +1,4 @@
+type CursorPosition = { normX: number; normY: number; cursor: { x: number; y: number } };
 import type { ModelInfo, ModelData } from './models';
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -100,7 +101,7 @@ export interface RinBridge {
     }) => void,
   ) => () => void;
   onBubblePlacement: (cb: (info: { placement: string; tailOffsetPx: number }) => void) => () => void;
-  onGlobalCursor: (cb: (pos: { normX: number; normY: number }) => void) => () => void;
+  onGlobalCursor: (cb: (pos: CursorPosition) => void) => () => void;
   onAgentCommand: (cb: (msg: { cmd: string; payload: Record<string, unknown> }) => void) => () => void;
   onToggleControls: (cb: () => void) => () => void;
   onClickThroughChanged: (cb: (locked: boolean) => void) => () => void;
@@ -169,7 +170,7 @@ const bridge: RinBridge = {
     return () => ipcRenderer.removeListener('bubble:placement', listener);
   },
   onGlobalCursor: (cb) => {
-    const listener = (_e: unknown, pos: { normX: number; normY: number }) => cb(pos);
+    const listener = (_e: unknown, pos: CursorPosition) => cb(pos);
     ipcRenderer.on('pet:global-cursor', listener);
     return () => ipcRenderer.removeListener('pet:global-cursor', listener);
   },

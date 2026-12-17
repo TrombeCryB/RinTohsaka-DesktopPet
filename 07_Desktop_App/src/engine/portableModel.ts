@@ -1,4 +1,6 @@
-import { Application, BaseTexture, Sprite, Texture } from 'pixi.js';
+import { portraitEyes } from './portraitEyes';
+import type { GazeTarget } from './gaze';
+import { Application, BaseTexture, SimplePlane, Sprite, Texture } from 'pixi.js';
 import { Spine, TextureAtlas } from 'pixi-spine';
 import * as v38 from '@pixi-spine/runtime-3.8';
 import * as v41 from '@pixi-spine/runtime-4.1';
@@ -16,8 +18,8 @@ async function texture(bytes: Uint8Array) {
   }
 }
 
-export type FaceInput = (dt: number) => { x: number; y: number; lip: number; speaking: boolean };
-export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, sample: FaceInput) {
+export type FaceInput = (dt: number) => GazeTarget & { lip: number; speaking: boolean };
+export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, sample: FaceInput, skinId: string) {
   if (data.atlas && /4\.2\.\d+/.test(new TextDecoder().decode(data.bytes.slice(0, 200)))) {
     const { open42 } = await import('./spine42');
     return open42(data, canvas, sample);
@@ -34,7 +36,8 @@ export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, s
     });
   };
   try {
-    let object: Sprite | Spine;
+    let object: Sprite | SimplePlane | Spine;
+    let portrait: ReturnType<typeof portraitEyes>;
     let names: string[] = [];
     let idle = '';
     if (data.pages && data.atlas) {
@@ -63,7 +66,9 @@ export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, s
     } else {
       const base = await texture(data.bytes);
       textures.set('poster', base);
-      object = new Sprite(new Texture(base));
+      const image = new Texture(base);
+      portrait = portraitEyes(image, skinId);
+      object = portrait?.plane ?? new Sprite(image);
     }
     const bounds = object.getLocalBounds().clone();
     if (!(bounds.width > 0 && bounds.height > 0)) throw Error('模型没有可见内容');
@@ -92,7 +97,11 @@ export async function openPortable(data: ModelData, canvas: HTMLCanvasElement, s
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas.parentElement!);
-    app.ticker.add(() => spine?.update(Math.min(0.09, (app?.ticker.deltaMS || 0) / 1000)));
+    app.ticker.add(() => {
+      const dt = Math.min(0.09, (app?.ticker.deltaMS || 0) / 1000);
+      spine?.update(dt);
+      portrait?.update(dt, sample(dt), canvas.getBoundingClientRect());
+    });
     return {
       names,
       play(name: string, manual = false) {

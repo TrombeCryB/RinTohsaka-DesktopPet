@@ -12,6 +12,8 @@ Fate/stay night 主题桌面伙伴，支持 macOS Apple Silicon 和 Windows x64�
 python3 08_Automation/import_character.py "/path/to/雀魂_远坂凛"
 ```
 
+透明角色、场景和三套内置立绘都支持双眼跟随全屏鼠标位置。点击菜单栏头像可打开桌宠菜单。
+
 ### 运行
 
 使用 Node.js 22 和 pnpm 11。进入项目目录后执行
@@ -47,3 +49,5 @@ Git 仓库不含角色模型、立绘、录音、字幕包或权重。请使用�
 ### 第三方组件
 
 PSD2Live WebGL Player 和 WASM 运行时沿用原项目，见 [上游说明](https://github.com/TrombeCryB/Project-CHRISTINA/blob/main/THIRD_PARTY_LICENSES.md)。使用 Spine 运行时前请查阅 [Spine 许可协议](07_Desktop_App/public/SPINE-LICENSE) 和 [Spine 4.2 许可协议](07_Desktop_App/public/SPINE-4.2-LICENSE)。角色及作品名称属于各自权利人。
+
+应用与菜单栏头像取自[《Fate/stay night [Unlimited Blade Works]》第 00 话官方剧照](https://www.fate-sn.com/ubw/story/img/01/02.jpg)，原图权利归原权利人所有。
